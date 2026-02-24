@@ -7,6 +7,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- ⚙️ SET YOUR SUPABASE CREDENTIALS HERE -->
+<script>
+  window.SUPABASE_URL      = 'https://YOUR_PROJECT.supabase.co';
+  window.SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+</script>
 <style>
 :root{
   --cream:#faf7f2;--cream2:#f3ede2;--cream3:#e8dfd0;--cream4:#ddd1be;
@@ -36,6 +42,105 @@ body.dark{
 html{scroll-behavior:smooth}
 body{background:var(--cream);color:var(--txt);font-family:'DM Sans',sans-serif;font-size:15px;overflow-x:hidden}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--cream2)}::-webkit-scrollbar-thumb{background:var(--gold3);border-radius:4px}
+
+/* ─── AUTH MODAL ─────────────────────────────────────────── */
+.auth-overlay{position:fixed;inset:0;z-index:1500;background:rgba(36,20,8,.5);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;}
+.auth-overlay.hidden{display:none!important;}
+.auth-box{background:var(--cream);border:var(--bdr);border-radius:16px;padding:2rem;width:min(420px,92vw);box-shadow:var(--shadow2);}
+.auth-logo{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold);text-align:center;margin-bottom:.25rem;}
+.auth-subtitle{font-family:'DM Mono',monospace;font-size:.6rem;color:var(--txt3);text-align:center;letter-spacing:.1em;text-transform:uppercase;margin-bottom:1.5rem;}
+.auth-tabs{display:flex;gap:.3rem;margin-bottom:1.2rem;border-bottom:var(--bdr);}
+.auth-tab{flex:1;padding:.45rem;background:none;border:none;border-bottom:2px solid transparent;font-family:'DM Mono',monospace;font-size:.65rem;cursor:pointer;color:var(--txt3);transition:all .2s;margin-bottom:-1px;}
+.auth-tab.on{color:var(--gold);border-bottom-color:var(--gold);}
+.auth-field{margin-bottom:.85rem;}
+.auth-label{display:block;font-family:'DM Mono',monospace;font-size:.57rem;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.3rem;}
+.auth-input{width:100%;padding:.5rem .75rem;background:var(--cream2);border:var(--bdr);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:.82rem;color:var(--txt);transition:border .2s;box-sizing:border-box;}
+.auth-input:focus{outline:none;border-color:var(--gold2);box-shadow:0 0 0 3px var(--gl);}
+.auth-btn{width:100%;padding:.6rem;border:none;border-radius:9px;background:var(--gold);color:#fff;font-family:'DM Mono',monospace;font-size:.7rem;letter-spacing:.1em;cursor:pointer;transition:background .2s;margin-top:.4rem;}
+.auth-btn:hover{background:var(--gold2);}
+.auth-btn:disabled{opacity:.6;cursor:not-allowed;}
+.auth-divider{display:flex;align-items:center;gap:.75rem;margin:1rem 0;color:var(--txt4);font-family:'DM Mono',monospace;font-size:.56rem;}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;border-bottom:var(--bdr);}
+.auth-google-btn{width:100%;padding:.55rem;border:var(--bdr);border-radius:9px;background:var(--card);color:var(--txt2);font-family:'DM Sans',sans-serif;font-size:.78rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.6rem;transition:all .2s;}
+.auth-google-btn:hover{background:var(--gl);border-color:var(--gm);}
+.auth-skip{display:block;text-align:center;margin-top:.85rem;font-family:'DM Mono',monospace;font-size:.58rem;color:var(--txt4);cursor:pointer;text-decoration:underline;}
+.auth-error{background:var(--redl);border:1px solid rgba(181,43,43,.25);color:var(--red);border-radius:7px;padding:.45rem .7rem;font-size:.68rem;margin-bottom:.7rem;display:none;}
+.auth-error.visible{display:block;}
+.auth-success{background:var(--visl);border:1px solid var(--visb);color:var(--vis);border-radius:7px;padding:.45rem .7rem;font-size:.68rem;margin-bottom:.7rem;display:none;}
+.auth-success.visible{display:block;}
+/* User avatar + dropdown */
+.user-avatar{width:30px;height:30px;border-radius:50%;background:var(--gold);color:#fff;font-family:'Playfair Display',serif;font-size:.9rem;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;border:2px solid var(--gm);transition:border-color .2s;position:relative;}
+.user-avatar:hover{border-color:var(--gold);}
+.user-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
+.user-dropdown{position:absolute;top:calc(100% + 8px);right:0;background:var(--card);border:var(--bdr);border-radius:10px;box-shadow:var(--shadow2);min-width:180px;z-index:600;overflow:hidden;display:none;}
+.user-dropdown.open{display:block;}
+.user-dropdown-name{padding:.65rem .85rem;font-family:'DM Mono',monospace;font-size:.6rem;color:var(--txt3);border-bottom:var(--bdr);text-transform:uppercase;letter-spacing:.08em;}
+.user-dropdown-item{display:block;width:100%;padding:.55rem .85rem;background:none;border:none;font-family:'DM Sans',sans-serif;font-size:.75rem;color:var(--txt2);cursor:pointer;text-align:left;transition:background .15s;}
+.user-dropdown-item:hover{background:var(--gl);color:var(--gold);}
+.user-dropdown-item.danger{color:var(--red);}
+.user-dropdown-item.danger:hover{background:var(--redl);}
+/* Sync indicator */
+.sync-indicator{font-family:'DM Mono',monospace;font-size:.52rem;color:var(--vis);display:flex;align-items:center;gap:.3rem;opacity:0;transition:opacity .4s;}
+.sync-indicator.visible{opacity:1;}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--vis);animation:syncpulse 1.5s ease infinite;}
+@keyframes syncpulse{0%,100%{opacity:1}50%{opacity:.3}}
+/* ─── WIKIPEDIA CARD ─────────────────────────────────────── */
+.wiki-loading,.wiki-error,.wiki-empty{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--txt3);padding:.75rem 0;display:flex;align-items:center;gap:.5rem;}
+.wiki-spinner,.gallery-spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--cream4);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wiki-card{display:flex;gap:.85rem;align-items:flex-start;background:var(--cream2);border:var(--bdr);border-radius:10px;padding:.85rem;margin-top:.6rem;}
+.wiki-thumb-wrap{flex-shrink:0;width:90px;height:90px;border-radius:7px;overflow:hidden;background:var(--cream4);}
+.wiki-thumb{width:100%;height:100%;object-fit:cover;}
+.wiki-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--gold);margin-bottom:.2rem;}
+.wiki-desc{font-family:'DM Mono',monospace;font-size:.55rem;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.4rem;}
+.wiki-summary{font-size:.72rem;color:var(--txt2);line-height:1.55;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
+.wiki-link{display:inline-block;margin-top:.5rem;font-family:'DM Mono',monospace;font-size:.58rem;color:var(--gold);text-decoration:none;}
+.wiki-link:hover{text-decoration:underline;}
+/* ─── PHOTO GALLERY ──────────────────────────────────────── */
+.gallery-loading,.gallery-error,.gallery-empty{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--txt3);padding:.75rem 0;display:flex;align-items:center;gap:.5rem;}
+.photo-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.45rem;margin-top:.6rem;}
+.gallery-item{position:relative;margin:0;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:pointer;background:var(--cream4);}
+.gallery-item:hover .gallery-caption{opacity:1;}
+.gallery-img{width:100%;height:100%;object-fit:cover;transition:transform .3s;display:block;}
+.gallery-item:hover .gallery-img{transform:scale(1.04);}
+.gallery-caption{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);color:#fff;font-family:'DM Mono',monospace;font-size:.5rem;padding:.3rem .5rem;opacity:0;transition:opacity .2s;line-height:1.4;}
+.gallery-caption a{color:#f0cc7a;text-decoration:none;}
+/* Lightbox */
+.lightbox-overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.lightbox-box{position:relative;max-width:90vw;max-height:90vh;display:flex;align-items:center;gap:1rem;}
+.lb-img{max-width:80vw;max-height:85vh;object-fit:contain;border-radius:8px;display:block;}
+.lb-close{position:absolute;top:-2rem;right:0;background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer;opacity:.7;}
+.lb-close:hover{opacity:1;}
+.lb-prev,.lb-next{background:rgba(255,255,255,.15);border:none;color:#fff;font-size:2rem;width:44px;height:44px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s;flex-shrink:0;}
+.lb-prev:hover,.lb-next:hover{background:rgba(255,255,255,.3);}
+.lb-credit{position:absolute;bottom:-1.8rem;left:50%;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:.55rem;color:rgba(255,255,255,.6);white-space:nowrap;}
+.lb-credit a{color:#f0cc7a;text-decoration:none;}
+/* ─── NEWS FEED ──────────────────────────────────────────── */
+.news-loading,.news-error,.news-empty{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--txt3);padding:.75rem 0;display:flex;align-items:center;gap:.5rem;}
+.news-feed{display:flex;flex-direction:column;gap:.55rem;margin-top:.6rem;}
+.news-card{display:flex;gap:.75rem;align-items:flex-start;background:var(--card);border:var(--bdr);border-radius:9px;padding:.75rem;text-decoration:none;color:inherit;transition:all .2s;}
+.news-card:hover{border-color:var(--gold2);box-shadow:var(--shadow);transform:translateX(2px);}
+.news-img{width:72px;height:56px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--cream4);}
+.news-body{flex:1;min-width:0;}
+.news-source{font-family:'DM Mono',monospace;font-size:.52rem;color:var(--gold2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.2rem;}
+.news-title{font-family:'Playfair Display',serif;font-size:.82rem;color:var(--txt);line-height:1.4;margin-bottom:.25rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.news-desc{font-size:.65rem;color:var(--txt3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:.25rem;}
+.news-date{font-family:'DM Mono',monospace;font-size:.52rem;color:var(--txt4);}
+.news-filters{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.7rem;}
+.news-filter-chip{border:var(--bdr);border-radius:20px;padding:.22rem .6rem;font-family:'DM Mono',monospace;font-size:.58rem;cursor:pointer;background:var(--card);color:var(--txt2);transition:all .2s;}
+.news-filter-chip:hover{background:var(--gl);color:var(--gold);}
+.news-filter-chip.on{background:var(--gold);color:#fff;border-color:var(--gold);}
+/* ─── CURRENCY CONVERTER ─────────────────────────────────── */
+.currency-widget{background:var(--cream2);border:var(--bdr);border-radius:10px;padding:.85rem;margin-top:.6rem;}
+.currency-widget-title{font-family:'DM Mono',monospace;font-size:.55rem;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3);margin-bottom:.65rem;}
+.currency-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.45rem;}
+.currency-label{font-family:'DM Mono',monospace;font-size:.58rem;color:var(--txt3);min-width:50px;}
+.currency-value{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold2);}
+.currency-loading{font-family:'DM Mono',monospace;font-size:.6rem;color:var(--txt3);}
+.currency-rate{font-family:'DM Mono',monospace;font-size:.52rem;color:var(--txt4);margin-top:.25rem;}
+/* ─── API SECTION LABEL ──────────────────────────────────── */
+.api-section-label{font-family:'DM Mono',monospace;font-size:.52rem;text-transform:uppercase;letter-spacing:.12em;color:var(--txt3);margin-bottom:.5rem;}
 
 /* HEADER */
 #hdr{position:fixed;top:0;left:0;right:0;z-index:500;height:58px;background:var(--cream);backdrop-filter:blur(20px);border-bottom:var(--bdr);display:flex;align-items:center;padding:0 1.4rem;gap:1.2rem}
@@ -1982,6 +2087,23 @@ body.dark .jl-day{background:var(--cream);}
     <button class="surprise-btn" id="open-trips-btn" onclick="openLatestTrip()" title="Open latest trip" style="background:linear-gradient(135deg,rgba(26,107,58,.18),rgba(26,107,58,.08));border-color:rgba(26,107,58,.35);color:#2d7a4f;font-weight:600">✈ My Trips</button>
     <button class="hdr-btn accent" onclick="openShare()">🔗 Share</button>
     <button id="dark-toggle" onclick="toggleDark()" title="Toggle dark mode">🌙</button>
+    <span class="sync-indicator" id="sync-indicator"><span class="sync-dot"></span>Saving…</span>
+    <!-- USER AUTH AREA -->
+    <div style="position:relative" id="user-auth-wrap">
+      <!-- Shown when NOT logged in -->
+      <button class="hdr-btn accent" id="login-btn" onclick="openAuthModal()" style="display:flex;align-items:center;gap:.35rem;font-size:.62rem">
+        👤 Sign In
+      </button>
+      <!-- Shown when logged in -->
+      <div class="user-avatar" id="user-avatar-btn" onclick="toggleUserDropdown()" style="display:none" title="Account">
+        <span id="user-avatar-initial">?</span>
+      </div>
+      <div class="user-dropdown" id="user-dropdown">
+        <div class="user-dropdown-name" id="user-dropdown-name">—</div>
+        <button class="user-dropdown-item" onclick="closeUserDropdown();showToast('Your data is synced to the cloud ☁')">☁ Data synced</button>
+        <button class="user-dropdown-item danger" onclick="handleSignOut()">Sign Out</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -2404,6 +2526,7 @@ body.dark .jl-day{background:var(--cream);}
   <div class="tdp-tabs">
     <button class="tdp-tab on" data-tdptab="itinerary" onclick="switchTdpTab('itinerary',this)">📅 Itinerary</button>
     <button class="tdp-tab" data-tdptab="expenses" onclick="switchTdpTab('expenses',this)">💰 Expenses</button>
+    <button class="tdp-tab" data-tdptab="destination" onclick="switchTdpTab('destination',this)">🌍 Destination</button>
     <button class="tdp-tab" data-tdptab="docs" onclick="switchTdpTab('docs',this)">📄 Docs & Emergency</button>
     <button class="tdp-tab" data-tdptab="packing" onclick="switchTdpTab('packing',this)">🎒 Packing</button>
     <button class="tdp-tab" data-tdptab="memories" onclick="switchTdpTab('memories',this)">📸 Memories</button>
@@ -2416,6 +2539,32 @@ body.dark .jl-day{background:var(--cream);}
     <div class="tdp-section on" id="tdp-itinerary">
       <div id="countdown-wrap"></div>
       <div id="itinerary-days"></div>
+    </div>
+    <!-- Destination Info (API-powered) -->
+    <div class="tdp-section" id="tdp-destination">
+      <div style="padding:1rem;display:flex;flex-direction:column;gap:1rem">
+        <div>
+          <div class="api-section-label">📖 About the Destination</div>
+          <div id="tdp-wiki-container"><div class="wiki-loading"><span class="wiki-spinner"></span>Loading country info…</div></div>
+        </div>
+        <div>
+          <div class="api-section-label">📸 Destination Photos</div>
+          <div id="tdp-photo-gallery"><div class="gallery-loading"><span class="gallery-spinner"></span>Loading photos…</div></div>
+        </div>
+        <div>
+          <div class="api-section-label">💱 Live Exchange Rate</div>
+          <div id="tdp-currency-widget"><div class="currency-loading">Loading rates…</div></div>
+        </div>
+        <div>
+          <div class="api-section-label">📰 Travel News & Advisories</div>
+          <div class="news-filters" id="tdp-news-filters">
+            <button class="news-filter-chip on" onclick="switchTripNews(this,'travel')">✈ Travel</button>
+            <button class="news-filter-chip" onclick="switchTripNews(this,'visa')">🛂 Visa</button>
+            <button class="news-filter-chip" onclick="switchTripNews(this,'safety')">🛡 Safety</button>
+          </div>
+          <div id="tdp-news-feed"><div class="news-loading">📰 Loading news…</div></div>
+        </div>
+      </div>
     </div>
     <!-- Expenses -->
     <div class="tdp-section" id="tdp-expenses">
@@ -2759,6 +2908,54 @@ body.dark .jl-day{background:var(--cream);}
 
 </div><!-- app -->
 
+<!-- ============ AUTH MODAL ============ -->
+<div class="auth-overlay hidden" id="auth-overlay" onclick="if(event.target===this)closeAuthModal()">
+  <div class="auth-box">
+    <div class="auth-logo">✈ Our World Journey</div>
+    <div class="auth-subtitle">Sign in to sync your travels across all devices</div>
+    <div class="auth-tabs">
+      <button class="auth-tab on" id="auth-tab-signin" onclick="switchAuthTab('signin')">Sign In</button>
+      <button class="auth-tab" id="auth-tab-signup" onclick="switchAuthTab('signup')">Create Account</button>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+    <div id="auth-success" class="auth-success"></div>
+    <!-- Sign In Form -->
+    <div id="auth-form-signin">
+      <div class="auth-field">
+        <label class="auth-label">Email</label>
+        <input class="auth-input" type="email" id="signin-email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Password</label>
+        <input class="auth-input" type="password" id="signin-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doSignIn()">
+      </div>
+      <button class="auth-btn" onclick="doSignIn()" id="signin-btn">Sign In →</button>
+    </div>
+    <!-- Sign Up Form -->
+    <div id="auth-form-signup" style="display:none">
+      <div class="auth-field">
+        <label class="auth-label">Your Name</label>
+        <input class="auth-input" type="text" id="signup-name" placeholder="Arjun Sharma" autocomplete="name">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Email</label>
+        <input class="auth-input" type="email" id="signup-email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Password</label>
+        <input class="auth-input" type="password" id="signup-password" placeholder="Min 6 characters" autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignUp()">
+      </div>
+      <button class="auth-btn" onclick="doSignUp()" id="signup-btn">Create Account →</button>
+    </div>
+    <div class="auth-divider">or</div>
+    <button class="auth-google-btn" onclick="doGoogleSignIn()">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Continue with Google
+    </button>
+    <span class="auth-skip" onclick="closeAuthModal()">Continue without account (data stays local)</span>
+  </div>
+</div>
+
 <!-- ============ MODALS ============ -->
 
 <!-- Country Modal -->
@@ -2766,6 +2963,30 @@ body.dark .jl-day{background:var(--cream);}
   <div class="mbox" style="max-width:640px">
     <div class="mhd"><div><div class="mt" id="mc-title">—</div><div class="mst" id="mc-sub">—</div></div><div style="display:flex;gap:.4rem;align-items:center"><button class="hdr-btn" id="mc-compare-btn" onclick="addToCompare()" style="font-size:.58rem">✦ Compare</button><button class="mclose" onclick="closeModal('modal-c')">✕</button></div></div>
     <div class="mbody" id="mc-body"></div>
+    <!-- API ENRICHMENT PANELS (injected when modal opens) -->
+    <div id="mc-api-panels" style="padding:0 1rem 1rem">
+      <div class="msect" id="mc-wiki-section" style="display:none">
+        <div class="msec-t">📖 About this Country</div>
+        <div id="mc-wiki-container"></div>
+      </div>
+      <div class="msect" id="mc-photos-section" style="display:none">
+        <div class="msec-t">📸 Destination Photos</div>
+        <div id="mc-photo-gallery"></div>
+      </div>
+      <div class="msect" id="mc-news-section" style="display:none">
+        <div class="msec-t">📰 Travel News</div>
+        <div class="news-filters">
+          <button class="news-filter-chip on" onclick="switchModalNews(this,'travel')">✈ Travel</button>
+          <button class="news-filter-chip" onclick="switchModalNews(this,'visa')">🛂 Visa</button>
+          <button class="news-filter-chip" onclick="switchModalNews(this,'safety')">🛡 Safety</button>
+        </div>
+        <div id="mc-news-feed"></div>
+      </div>
+      <div class="msect" id="mc-rates-section" style="display:none">
+        <div class="msec-t">💱 Live Exchange Rate</div>
+        <div id="mc-currency-widget"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -8285,6 +8506,517 @@ function renderAiMessages() {
 
 // switchTdpTab extended in original function above
 
+// ============================================================
+// SUPABASE AUTH & USER MANAGEMENT
+// ============================================================
+
+let _supabase = null;
+let _currentUser = null;
+
+function initSupabase() {
+  try {
+    if (!window.supabase || !window.SUPABASE_URL || window.SUPABASE_URL.includes('YOUR_PROJECT')) return;
+    _supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+    // Listen for auth state changes
+    _supabase.auth.onAuthStateChange((event, session) => {
+      _currentUser = session?.user || null;
+      updateAuthUI(_currentUser);
+      if (event === 'SIGNED_IN' && _currentUser) {
+        closeAuthModal();
+        loadUserDataFromSupabase(_currentUser.id);
+      }
+      if (event === 'SIGNED_OUT') {
+        showToast('Signed out. Data saved locally.');
+      }
+    });
+    // Check existing session
+    _supabase.auth.getUser().then(({ data: { user } }) => {
+      _currentUser = user;
+      updateAuthUI(user);
+      if (user) loadUserDataFromSupabase(user.id);
+    });
+  } catch(e) { console.warn('Supabase init failed:', e); }
+}
+
+function updateAuthUI(user) {
+  const loginBtn = document.getElementById('login-btn');
+  const avatarBtn = document.getElementById('user-avatar-btn');
+  const avatarInitial = document.getElementById('user-avatar-initial');
+  const dropdownName = document.getElementById('user-dropdown-name');
+  if (!loginBtn || !avatarBtn) return;
+  if (user) {
+    loginBtn.style.display = 'none';
+    avatarBtn.style.display = 'flex';
+    const name = user.user_metadata?.full_name || user.email || '?';
+    avatarInitial.textContent = name.charAt(0).toUpperCase();
+    avatarBtn.title = name;
+    if (user.user_metadata?.avatar_url) {
+      avatarInitial.innerHTML = `<img src="${user.user_metadata.avatar_url}" alt="${name}">`;
+    }
+    dropdownName.textContent = name.length > 22 ? name.substring(0,22)+'…' : name;
+  } else {
+    loginBtn.style.display = 'flex';
+    avatarBtn.style.display = 'none';
+  }
+}
+
+async function loadUserDataFromSupabase(userId) {
+  if (!_supabase) return;
+  showSyncIndicator();
+  try {
+    // Load country edits from Supabase
+    const { data: editsData } = await _supabase
+      .from('country_edits')
+      .select('*')
+      .eq('user_id', userId);
+    if (editsData && editsData.length > 0) {
+      editsData.forEach(row => {
+        if (!state.edits[row.country]) state.edits[row.country] = {};
+        state.edits[row.country] = {
+          s: row.status || state.edits[row.country]?.s,
+          y: row.visit_year || state.edits[row.country]?.y,
+          w: row.traveled_with || state.edits[row.country]?.w,
+          notes: row.notes || state.edits[row.country]?.notes,
+          rating: row.rating || state.edits[row.country]?.rating,
+        };
+      });
+    }
+    // Load profile
+    const { data: profile } = await _supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    if (profile) {
+      if (profile.home_airport) state.homeAirport = profile.home_airport;
+      if (profile.passport_exp) state.passportExp = profile.passport_exp;
+      if (profile.dark_mode !== undefined) {
+        state.darkMode = profile.dark_mode;
+        if (state.darkMode !== document.body.classList.contains('dark')) toggleDark();
+      }
+    }
+    // Re-render everything
+    if (typeof renderGlobeColors === 'function') renderGlobeColors();
+    if (typeof renderStats === 'function') renderStats();
+    if (typeof updateHeaderStats === 'function') updateHeaderStats();
+    if (typeof renderAllCountries === 'function') renderAllCountries();
+    showToast('☁ Data loaded from cloud');
+  } catch(e) {
+    console.warn('Cloud load error:', e);
+  } finally {
+    hideSyncIndicator();
+  }
+}
+
+async function saveCountryEditToSupabase(country, edit) {
+  if (!_supabase || !_currentUser) return;
+  showSyncIndicator();
+  try {
+    await _supabase.from('country_edits').upsert({
+      user_id: _currentUser.id,
+      country,
+      status: edit.s || 'wishlist',
+      visit_year: edit.y || null,
+      traveled_with: edit.w || '',
+      notes: edit.notes || '',
+      rating: edit.rating || 0,
+    }, { onConflict: 'user_id,country' });
+  } catch(e) { console.warn('Save edit error:', e); }
+  finally { setTimeout(hideSyncIndicator, 800); }
+}
+
+// Patch saveCountryEdit to also save to Supabase
+const _origSaveCountryEdit = window.saveCountryEdit;
+window.saveCountryEdit = function(name) {
+  if (typeof _origSaveCountryEdit === 'function') _origSaveCountryEdit(name);
+  if (_currentUser) saveCountryEditToSupabase(name, state.edits[name] || {});
+};
+
+function showSyncIndicator() {
+  const el = document.getElementById('sync-indicator');
+  if (el) el.classList.add('visible');
+}
+function hideSyncIndicator() {
+  const el = document.getElementById('sync-indicator');
+  if (el) el.classList.remove('visible');
+}
+
+// ─── AUTH MODAL ──────────────────────────────────────────────
+
+function openAuthModal() {
+  document.getElementById('auth-overlay').classList.remove('hidden');
+  clearAuthMessages();
+  setTimeout(() => document.getElementById('signin-email')?.focus(), 100);
+}
+
+function closeAuthModal() {
+  document.getElementById('auth-overlay').classList.add('hidden');
+}
+
+function switchAuthTab(tab) {
+  document.getElementById('auth-form-signin').style.display = tab === 'signin' ? '' : 'none';
+  document.getElementById('auth-form-signup').style.display = tab === 'signup' ? '' : 'none';
+  document.getElementById('auth-tab-signin').classList.toggle('on', tab === 'signin');
+  document.getElementById('auth-tab-signup').classList.toggle('on', tab === 'signup');
+  clearAuthMessages();
+}
+
+function clearAuthMessages() {
+  const err = document.getElementById('auth-error');
+  const suc = document.getElementById('auth-success');
+  if (err) { err.textContent = ''; err.classList.remove('visible'); }
+  if (suc) { suc.textContent = ''; suc.classList.remove('visible'); }
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  if (el) { el.textContent = msg; el.classList.add('visible'); }
+}
+
+function showAuthSuccess(msg) {
+  const el = document.getElementById('auth-success');
+  if (el) { el.textContent = msg; el.classList.add('visible'); }
+}
+
+async function doSignIn() {
+  if (!_supabase) { showAuthError('Supabase not configured. See README for setup.'); return; }
+  const email = document.getElementById('signin-email').value.trim();
+  const password = document.getElementById('signin-password').value;
+  if (!email || !password) { showAuthError('Please enter email and password.'); return; }
+  const btn = document.getElementById('signin-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  clearAuthMessages();
+  try {
+    const { error } = await _supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    // onAuthStateChange handles the rest
+  } catch(e) {
+    showAuthError(e.message || 'Sign in failed. Please try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign In →';
+  }
+}
+
+async function doSignUp() {
+  if (!_supabase) { showAuthError('Supabase not configured. See README for setup.'); return; }
+  const name = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const password = document.getElementById('signup-password').value;
+  if (!name) { showAuthError('Please enter your name.'); return; }
+  if (!email || !password) { showAuthError('Please enter email and password.'); return; }
+  if (password.length < 6) { showAuthError('Password must be at least 6 characters.'); return; }
+  const btn = document.getElementById('signup-btn');
+  btn.disabled = true; btn.textContent = 'Creating account…';
+  clearAuthMessages();
+  try {
+    const { error } = await _supabase.auth.signUp({
+      email, password,
+      options: { data: { full_name: name } }
+    });
+    if (error) throw error;
+    showAuthSuccess('✓ Account created! Check your email to confirm, then sign in.');
+    switchAuthTab('signin');
+  } catch(e) {
+    showAuthError(e.message || 'Sign up failed. Please try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create Account →';
+  }
+}
+
+async function doGoogleSignIn() {
+  if (!_supabase) { showAuthError('Supabase not configured.'); return; }
+  try {
+    await _supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+  } catch(e) { showAuthError(e.message || 'Google sign in failed.'); }
+}
+
+async function handleSignOut() {
+  closeUserDropdown();
+  if (_supabase) {
+    try { await _supabase.auth.signOut(); } catch(e) {}
+  }
+  _currentUser = null;
+  updateAuthUI(null);
+  showToast('Signed out successfully');
+}
+
+function toggleUserDropdown() {
+  document.getElementById('user-dropdown').classList.toggle('open');
+}
+
+function closeUserDropdown() {
+  document.getElementById('user-dropdown').classList.remove('open');
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('user-auth-wrap');
+  if (wrap && !wrap.contains(e.target)) closeUserDropdown();
+});
+
+// ============================================================
+// API INTEGRATION — Wikipedia, Photos, News, Rates
+// ============================================================
+
+const _wikiCache = new Map();
+const _photoCache = new Map();
+const _newsCache = new Map();
+const _ratesCache = { data: null, ts: 0 };
+
+// ─── WIKIPEDIA ───────────────────────────────────────────────
+
+async function _fetchWiki(country) {
+  if (_wikiCache.has(country)) return _wikiCache.get(country);
+  const res = await fetch(`/api/wikipedia?query=${encodeURIComponent(country)}`);
+  if (!res.ok) throw new Error('Wikipedia error');
+  const data = await res.json();
+  _wikiCache.set(country, data);
+  return data;
+}
+
+async function renderWikiCard(country, container) {
+  if (!container) return;
+  container.innerHTML = `<div class="wiki-loading"><span class="wiki-spinner"></span>Loading info…</div>`;
+  try {
+    const d = await _fetchWiki(country);
+    container.innerHTML = `
+      <div class="wiki-card">
+        ${d.thumbnail ? `<div class="wiki-thumb-wrap"><img src="${d.thumbnail}" alt="${d.title}" class="wiki-thumb" loading="lazy"></div>` : ''}
+        <div class="wiki-body">
+          <div class="wiki-title">${d.title}</div>
+          ${d.description ? `<div class="wiki-desc">${d.description}</div>` : ''}
+          <div class="wiki-summary">${d.summary || d.extract || ''}</div>
+          <a href="${d.wikiUrl}" target="_blank" rel="noopener" class="wiki-link">Read on Wikipedia ↗</a>
+        </div>
+      </div>`;
+  } catch {
+    container.innerHTML = `<div class="wiki-error">Could not load info for ${country}.</div>`;
+  }
+}
+
+// ─── PHOTOS ──────────────────────────────────────────────────
+
+async function _fetchPhotos(destination, count = 6) {
+  const key = `${destination}_${count}`;
+  if (_photoCache.has(key)) return _photoCache.get(key);
+  const res = await fetch(`/api/photos?destination=${encodeURIComponent(destination)}&count=${count}`);
+  if (!res.ok) throw new Error('Photos error');
+  const data = await res.json();
+  const photos = data.photos || [];
+  _photoCache.set(key, photos);
+  return photos;
+}
+
+async function renderPhotoGallery(destination, container, count = 6) {
+  if (!container) return;
+  container.innerHTML = `<div class="gallery-loading"><span class="gallery-spinner"></span>Loading photos…</div>`;
+  try {
+    const photos = await _fetchPhotos(destination, count);
+    if (!photos.length) { container.innerHTML = `<div class="gallery-empty">No photos found for ${destination}.</div>`; return; }
+    window._galleryPhotos = photos;
+    container.innerHTML = `<div class="photo-gallery">${photos.map((p,i) => `
+      <figure class="gallery-item" data-idx="${i}" onclick="openPhotoLightbox(this)">
+        <img src="${p.url_small}" data-full="${p.url_regular}" alt="${p.alt||destination}" class="gallery-img" loading="lazy" style="background:${p.color||'#e0d5c8'}">
+        <figcaption class="gallery-caption">📸 <a href="${p.photographer_url||'#'}" target="_blank" rel="noopener">${p.photographer}</a></figcaption>
+      </figure>`).join('')}</div>`;
+  } catch {
+    container.innerHTML = `<div class="gallery-error">Photos unavailable for ${destination}.</div>`;
+  }
+}
+
+window.openPhotoLightbox = function(figEl) {
+  const idx = parseInt(figEl.dataset.idx, 10);
+  const photos = window._galleryPhotos || [];
+  if (!photos[idx]) return;
+  const lb = document.createElement('div');
+  lb.className = 'lightbox-overlay';
+  lb.innerHTML = `<div class="lightbox-box">
+    <button class="lb-close" onclick="this.closest('.lightbox-overlay').remove()">✕</button>
+    <button class="lb-prev" onclick="lbNav(${idx-1})">‹</button>
+    <img src="${photos[idx].url_regular}" alt="${photos[idx].alt||''}" class="lb-img" id="lb-img">
+    <button class="lb-next" onclick="lbNav(${idx+1})">›</button>
+    <div class="lb-credit">📸 <a href="${photos[idx].photographer_url||'#'}" target="_blank">${photos[idx].photographer}</a> · Unsplash</div>
+  </div>`;
+  document.body.appendChild(lb);
+  lb.onclick = (e) => { if (e.target === lb) lb.remove(); };
+};
+
+window.lbNav = function(idx) {
+  const photos = window._galleryPhotos || [];
+  const i = Math.max(0, Math.min(photos.length-1, idx));
+  const img = document.getElementById('lb-img');
+  if (img && photos[i]) img.src = photos[i].url_regular;
+};
+
+// ─── NEWS ─────────────────────────────────────────────────────
+
+async function renderNewsFeed(container, country, type = 'travel') {
+  if (!container) return;
+  const cacheKey = `${country}_${type}`;
+  container.innerHTML = `<div class="news-loading">📰 Loading news…</div>`;
+  try {
+    let articles;
+    if (_newsCache.has(cacheKey)) {
+      articles = _newsCache.get(cacheKey);
+    } else {
+      const res = await fetch(`/api/news?country=${encodeURIComponent(country)}&type=${type}`);
+      if (!res.ok) throw new Error('News error');
+      const data = await res.json();
+      articles = data.articles || [];
+      _newsCache.set(cacheKey, articles);
+    }
+    if (!articles.length) { container.innerHTML = `<div class="news-empty">No news found. Check back later.</div>`; return; }
+    container.innerHTML = `<div class="news-feed">${articles.map(a => `
+      <a href="${a.url}" target="_blank" rel="noopener" class="news-card">
+        ${a.image ? `<img src="${a.image}" alt="" class="news-img" loading="lazy" onerror="this.style.display='none'">` : ''}
+        <div class="news-body">
+          <div class="news-source">${a.source}</div>
+          <div class="news-title">${a.title}</div>
+          ${a.description ? `<div class="news-desc">${a.description}</div>` : ''}
+          <div class="news-date">${a.publishedAt ? new Date(a.publishedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : ''}</div>
+        </div>
+      </a>`).join('')}</div>`;
+  } catch {
+    container.innerHTML = `<div class="news-error">News unavailable. Try again later.</div>`;
+  }
+}
+
+// ─── EXCHANGE RATES ───────────────────────────────────────────
+
+async function renderCurrencyWidget(currencyCode, currencyName, container) {
+  if (!container) return;
+  container.innerHTML = `<div class="currency-loading"><span class="wiki-spinner"></span> Loading rates…</div>`;
+  try {
+    let rates = _ratesCache.data;
+    if (!rates || Date.now() - _ratesCache.ts > 3600000) {
+      const res = await fetch('/api/rates');
+      if (!res.ok) throw new Error('Rates error');
+      const data = await res.json();
+      rates = data.rates;
+      _ratesCache.data = rates;
+      _ratesCache.ts = Date.now();
+    }
+    const rate = rates[currencyCode];
+    if (!rate) throw new Error('Rate not found');
+    const amounts = [1000, 5000, 10000, 50000];
+    container.innerHTML = `
+      <div class="currency-widget">
+        <div class="currency-widget-title">INR → ${currencyCode} · ${currencyName}</div>
+        ${amounts.map(a => `
+          <div class="currency-row">
+            <span class="currency-label">₹${a.toLocaleString('en-IN')}</span>
+            <span style="font-size:.7rem;color:var(--txt3);margin:0 .3rem">=</span>
+            <span class="currency-value">${(a * rate).toLocaleString('en-US', {maximumFractionDigits: rate < 1 ? 0 : 2})} ${currencyCode}</span>
+          </div>`).join('')}
+        <div class="currency-rate">1 INR = ${rate.toFixed(4)} ${currencyCode} · Live rate</div>
+      </div>`;
+  } catch {
+    container.innerHTML = `<div class="currency-loading">Exchange rate unavailable.</div>`;
+  }
+}
+
+// ─── COUNTRY MODAL: ENRICH WITH APIs ─────────────────────────
+
+let _currentModalCountryForAPI = '';
+
+// Intercept openCountryModal to inject API data
+const _origOpenCountryModal = window.openCountryModal;
+window.openCountryModal = function(name) {
+  if (typeof _origOpenCountryModal === 'function') _origOpenCountryModal(name);
+  _currentModalCountryForAPI = name;
+  const c = CDATA[name] || {};
+  // Show and populate API panels
+  ['mc-wiki-section','mc-photos-section','mc-news-section','mc-rates-section'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = '';
+  });
+  // Wikipedia
+  renderWikiCard(name, document.getElementById('mc-wiki-container'));
+  // Photos
+  renderPhotoGallery(name, document.getElementById('mc-photo-gallery'), 6);
+  // News (travel by default)
+  renderNewsFeed(document.getElementById('mc-news-feed'), name, 'travel');
+  // Exchange rate (only if country has a currency code)
+  if (c.cc && c.cc !== 'N/A' && c.cc !== 'INR') {
+    renderCurrencyWidget(c.cc, c.cur || c.cc, document.getElementById('mc-currency-widget'));
+  } else {
+    const ratesEl = document.getElementById('mc-rates-section');
+    if (ratesEl) ratesEl.style.display = 'none';
+  }
+};
+
+function switchModalNews(btn, type) {
+  document.querySelectorAll('#modal-c .news-filter-chip').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  renderNewsFeed(document.getElementById('mc-news-feed'), _currentModalCountryForAPI, type);
+}
+
+// ─── TRIP DETAIL: ENRICH WITH APIs ────────────────────────────
+
+let _currentTripCountry = '';
+
+// Hook into trip detail opening to load API data
+const _origOpenTripDetail = window.openTripDetail;
+window.openTripDetail = function(tripId) {
+  if (typeof _origOpenTripDetail === 'function') _origOpenTripDetail(tripId);
+  // Slight delay to let trip data load
+  setTimeout(() => {
+    const trip = state.trips.find(t => t.id === tripId);
+    if (!trip) return;
+    _currentTripCountry = trip.country;
+    const c = CDATA[trip.country] || {};
+    // Load destination tab data (but don't force-switch to it)
+    renderWikiCard(trip.country, document.getElementById('tdp-wiki-container'));
+    renderPhotoGallery(trip.country, document.getElementById('tdp-photo-gallery'), 9);
+    renderNewsFeed(document.getElementById('tdp-news-feed'), trip.country, 'travel');
+    if (c.cc && c.cc !== 'N/A' && c.cc !== 'INR') {
+      renderCurrencyWidget(c.cc, c.cur || c.cc, document.getElementById('tdp-currency-widget'));
+    } else {
+      const w = document.getElementById('tdp-currency-widget');
+      if (w) w.innerHTML = '<div class="currency-loading">No currency conversion needed.</div>';
+    }
+  }, 300);
+};
+
+function switchTripNews(btn, type) {
+  document.querySelectorAll('#tdp-news-filters .news-filter-chip').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (_currentTripCountry) renderNewsFeed(document.getElementById('tdp-news-feed'), _currentTripCountry, type);
+}
+
+// ─── COUNTRIES FROM SUPABASE (progressive enhancement) ───────
+// If Supabase is configured, try to augment/validate CDATA from the countries table
+async function maybeLoadCountriesFromSupabase() {
+  if (!_supabase) return;
+  try {
+    const { data, error } = await _supabase.from('countries').select('name,cont,cur,cc,visa,bt,cap,safe').limit(300);
+    if (error || !data || !data.length) return;
+    // Merge any fields that differ (supabase data takes precedence for metadata)
+    data.forEach(row => {
+      if (row.name && CDATA[row.name]) {
+        // Only update metadata fields, never overwrite user state
+        if (row.cont) CDATA[row.name].cont = row.cont;
+        if (row.visa) CDATA[row.name].visa = row.visa;
+        if (row.cap) CDATA[row.name].cap = row.cap;
+      }
+    });
+  } catch(e) { /* silent fail — built-in CDATA is the fallback */ }
+}
+
+// ─── INIT ──────────────────────────────────────────────────────
+
+// Initialize Supabase once DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+  initSupabase();
+});
+
+// Also try immediately in case DOMContentLoaded already fired
+if (document.readyState !== 'loading') {
+  initSupabase();
+}
 
 </script>
 </body>
