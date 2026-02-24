@@ -1,14 +1,14 @@
 // netlify/functions/ai.js
-// Proxies requests to Anthropic — keeps API key server-side
+// Proxies requests to Groq — keeps API key server-side
 
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method Not Allowed' };
   }
 
-  if (!ANTHROPIC_API_KEY) {
+  if (!GROQ_API_KEY) {
     return { statusCode: 500, body: JSON.stringify({ error: 'AI not configured' }) };
   }
 
@@ -28,26 +28,30 @@ exports.handler = async (event) => {
   // Build system prompt from context
   const systemPrompt = system || buildSystemPrompt(context);
 
+  // Groq uses OpenAI-compatible format — system goes as first message
+  const groqMessages = [
+    { role: 'system', content: systemPrompt },
+    ...messages,
+  ];
+
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
+        'Authorization': `Bearer ${GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'llama-3.3-70b-versatile',
         max_tokens: 1024,
-        system: systemPrompt,
-        messages,
+        messages: groqMessages,
       }),
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      console.error('Anthropic error:', data);
+      console.error('Groq error:', data);
       return {
         statusCode: response.status,
         body: JSON.stringify({ error: data.error?.message || 'AI error' }),
@@ -58,7 +62,7 @@ exports.handler = async (event) => {
       statusCode: 200,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: data.content?.[0]?.text || '',
+        text: data.choices?.[0]?.message?.content || '',
         usage: data.usage,
       }),
     };
